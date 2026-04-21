@@ -1,0 +1,256 @@
+{% extends 'base.html' %}
+{% block title %}{{ card.title }} — Pulse{% endblock %}
+
+{% block content %}
+<main class="detail-shell">
+
+  <!-- BREADCRUMB -->
+  <nav class="breadcrumb">
+    <a href="/">← Back to Pulse</a>
+    <span class="bc-sep">·</span>
+    <a href="/" onclick="window.ACTIVE_CAT='{{ cat_key }}'">{{ cat.label }}</a>
+    <span class="bc-sep">·</span>
+    <span>{{ card.tag }}</span>
+  </nav>
+
+  <div class="detail-layout">
+
+    <!-- LEFT: Article -->
+    <article class="detail-article">
+
+      <!-- Hero band -->
+      <div class="detail-band" style="background: {{ card.img_color }}">
+        <span class="detail-cat-icon">{{ cat.icon }}</span>
+        <div class="detail-band-overlay"></div>
+        <div class="detail-band-bottom">
+          <span class="detail-tag">{{ card.tag }}</span>
+          <span class="detail-cat-label">{{ cat.label }}</span>
+        </div>
+      </div>
+
+      <!-- Article head -->
+      <div class="detail-head">
+        <h1 class="detail-title">{{ card.title }}</h1>
+        <p class="detail-subtitle">{{ card.subtitle }}</p>
+
+        <div class="detail-actions">
+          <button class="save-btn-lg {% if card.id in saved %}saved{% endif %}"
+                  id="detail-save"
+                  data-id="{{ card.id }}"
+                  onclick="toggleSave('{{ card.id }}', this)">
+            <span id="save-icon">{{ '♥ Saved' if card.id in saved else '♡ Save article' }}</span>
+          </button>
+          <span class="detail-reads">
+            Read {{ card_clicks.get(card.id, 0) }}× · {{ cat.label }}
+          </span>
+        </div>
+      </div>
+
+      <!-- Stats highlight -->
+      <div class="detail-stats-bar">
+        <div class="dstat">
+          <div class="dstat-val">{{ card.stat1_val }}</div>
+          <div class="dstat-lbl">{{ card.stat1_label }}</div>
+        </div>
+        <div class="dstat-line"></div>
+        <div class="dstat">
+          <div class="dstat-val">{{ card.stat2_val }}</div>
+          <div class="dstat-lbl">{{ card.stat2_label }}</div>
+        </div>
+        <div class="dstat-line"></div>
+        <div class="dstat">
+          <div class="dstat-val">{{ card.stat3_val }}</div>
+          <div class="dstat-lbl">{{ card.stat3_label }}</div>
+        </div>
+      </div>
+
+      <!-- Full article body -->
+      <div class="detail-body">
+        <p class="detail-lead">{{ card.body }}</p>
+
+        <!-- Extended content per category type -->
+        <div class="detail-extended">
+          <h2>Key Takeaways</h2>
+          <ul class="takeaway-list">
+            {% set sentences = card.body.split('.') %}
+            {% for s in sentences if s.strip() %}
+            <li>{{ s.strip() }}.</li>
+            {% endfor %}
+          </ul>
+
+          <div class="detail-callout" style="border-color: {{ card.img_color }}; background: {{ card.img_color }}18">
+            <div class="callout-icon" style="color: {{ card.img_color }}">◈</div>
+            <div>
+              <strong>Quick Stats Summary</strong><br>
+              {{ card.stat1_label }}: <strong>{{ card.stat1_val }}</strong> ·
+              {{ card.stat2_label }}: <strong>{{ card.stat2_val }}</strong> ·
+              {{ card.stat3_label }}: <strong>{{ card.stat3_val }}</strong>
+            </div>
+          </div>
+
+          <h2>Why This Matters</h2>
+          <p>This piece on <strong>{{ card.title }}</strong> falls under <strong>{{ cat.label }}</strong> — {{ cat.desc }}. Understanding {{ card.subtitle.lower() }} gives you an edge in navigating this rapidly evolving space.</p>
+
+          <p>The data points presented — especially {{ card.stat1_label }} of <strong>{{ card.stat1_val }}</strong> — represent current benchmarks worth tracking. Compare these figures over the next 6–12 months to understand trajectory.</p>
+        </div>
+      </div>
+
+    </article>
+
+    <!-- RIGHT: Sidebar -->
+    <aside class="detail-sidebar">
+
+      <!-- About category -->
+      <div class="sidebar-card">
+        <h3 class="sidebar-heading">About {{ cat.label }}</h3>
+        <p class="sidebar-body">{{ cat.desc }}. This category is currently ranked
+          {% for item in category_order %}
+            {% if item.category == cat_key %}#{{ loop.index }}{% endif %}
+          {% endfor %}
+          in your adaptive feed with a score of
+          {% for item in category_order %}
+            {% if item.category == cat_key %}{{ item.score }}{% endif %}
+          {% endfor %}.
+        </p>
+        <div class="sidebar-stats">
+          <span>Category score:
+            <strong>
+              {% for item in category_order %}
+                {% if item.category == cat_key %}{{ item.score }}{% endif %}
+              {% endfor %}
+            </strong>
+          </span>
+          <span>Clicks:
+            <strong>
+              {% for item in category_order %}
+                {% if item.category == cat_key %}{{ item.clicks }}{% endif %}
+              {% endfor %}
+            </strong>
+          </span>
+        </div>
+      </div>
+
+      <!-- Related articles -->
+      <div class="sidebar-card">
+        <h3 class="sidebar-heading">Related Articles</h3>
+        <div class="related-list">
+          {% for rel in related %}
+          <a href="/card/{{ rel.id }}" class="related-item">
+            <div class="rel-dot" style="background: {{ rel.img_color }}"></div>
+            <div class="rel-text">
+              <span class="rel-title">{{ rel.title }}</span>
+              <span class="rel-tag">{{ rel.tag }}</span>
+            </div>
+            <span class="rel-reads">{{ card_clicks.get(rel.id, 0) }}×</span>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Adaptive note with dwell info -->
+      <div class="sidebar-card adapt-card">
+        <div class="adapt-note-icon">🧠</div>
+        <h3 class="sidebar-heading">Adaptive note</h3>
+
+        {% if badge_label %}
+        <div class="detail-badge-display badge-{{ badge_type }}">{{ badge_label }}</div>
+        {% endif %}
+
+        <p class="sidebar-body">
+          {% if card_dwell.avg >= 240 %}
+            You've spent <strong>{{ fmt_dwell(card_dwell.avg) }}</strong> on average reading this article. It's marked as a <strong>Deep Read</strong> and gives <strong>{{ cat.label }}</strong> a +3 dwell bonus.
+          {% elif card_dwell.avg >= 120 %}
+            You've spent <strong>{{ fmt_dwell(card_dwell.avg) }}</strong> here — marked as <strong>Interested</strong>. Gives <strong>{{ cat.label }}</strong> a +2 score bonus.
+          {% elif card_dwell.avg >= 30 %}
+            You've skimmed this for <strong>{{ fmt_dwell(card_dwell.avg) }}</strong>. A +1 dwell bonus is applied to <strong>{{ cat.label }}</strong>.
+          {% else %}
+            Reading this article increases the <strong>{{ cat.label }}</strong> category score. The longer you read, the higher the dwell bonus (+1 to +3).
+          {% endif %}
+        </p>
+
+        <!-- Dwell stats row -->
+        {% if card_dwell.sessions > 0 %}
+        <div class="dwell-stats-row">
+          <div class="dwell-stat">
+            <span class="dwell-stat-val">{{ fmt_dwell(card_dwell.avg) }}</span>
+            <span class="dwell-stat-lbl">Avg read time</span>
+          </div>
+          <div class="dwell-stat">
+            <span class="dwell-stat-val">{{ card_dwell.sessions }}</span>
+            <span class="dwell-stat-lbl">Sessions</span>
+          </div>
+          <div class="dwell-stat">
+            <span class="dwell-stat-val">{{ fmt_dwell(card_dwell.total) }}</span>
+            <span class="dwell-stat-lbl">Total time</span>
+          </div>
+        </div>
+        {% endif %}
+
+        <!-- Engagement bar -->
+        <div class="adapt-progress">
+          <div class="adapt-bar" style="background: {{ card.img_color }};
+            width: {{ [card_dwell.avg / 300 * 100, 100] | min | int }}%"></div>
+        </div>
+        <div class="adapt-bar-labels">
+          <span>0s</span><span>1m</span><span>2m</span><span>3m</span><span>5m+</span>
+        </div>
+      </div>
+
+    </aside>
+  </div>
+
+</main>
+{% endblock %}
+
+{% block page_js %}
+<script>
+  // ── Track card view ──
+  fetch('/api/click_card', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({card_id: '{{ card.id }}'})
+  });
+
+  // ── Track category ──
+  fetch('/api/click_category', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({category: '{{ cat_key }}'})
+  });
+
+  // ── DWELL TIME TRACKING ──
+  const _dwellCardId  = '{{ card.id }}';
+  const _dwellEnterMs = Date.now();
+  let   _dwellSent    = false;
+
+  function sendDwell() {
+    if (_dwellSent) return;
+    _dwellSent = true;
+    const seconds = Math.round((Date.now() - _dwellEnterMs) / 1000);
+    // Use sendBeacon for reliability on tab close
+    const payload = JSON.stringify({ card_id: _dwellCardId, seconds });
+    if (navigator.sendBeacon) {
+      const blob = new Blob([payload], { type: 'application/json' });
+      navigator.sendBeacon('/api/dwell', blob);
+    } else {
+      fetch('/api/dwell', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+        keepalive: true
+      });
+    }
+  }
+
+  // Fire on tab hidden or closed
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') sendDwell();
+  });
+  window.addEventListener('beforeunload', sendDwell);
+  // Also fire when navigating away via back button
+  window.addEventListener('pagehide', sendDwell);
+
+  window.SAVED_IDS   = {{ saved | list | tojson }};
+  window.CARD_CLICKS = {{ card_clicks | tojson }};
+</script>
+{% endblock %}

@@ -1,0 +1,215 @@
+{% extends 'base.html' %}
+{% block title %}Pulse — Discover{% endblock %}
+
+{% block content %}
+
+<!-- ══════════════════════════════════════════
+     COLD START OVERLAY — shows only on fresh DB
+     ══════════════════════════════════════════ -->
+{% if show_cold_start %}
+<div id="cold-start-overlay" class="cold-overlay">
+  <div class="cold-modal">
+    <div class="cold-header">
+      <div class="cold-logo">◈ Pulse</div>
+      <h1 class="cold-title">What are you into?</h1>
+      <p class="cold-sub">Pick a few topics to personalise your feed from the start. The interface adapts from here.</p>
+    </div>
+    <div class="cold-grid" id="cold-grid">
+      {% for key, cat in categories.items() %}
+      <button class="cold-tile" data-cat="{{ key }}" onclick="toggleColdTile(this, '{{ key }}')">
+        <span class="cold-tile-icon">{{ cat.icon }}</span>
+        <span class="cold-tile-label">{{ cat.label }}</span>
+        <span class="cold-tile-check">✓</span>
+      </button>
+      {% endfor %}
+    </div>
+    <div class="cold-footer">
+      <div class="cold-selected-wrap">
+        <span class="cold-selected-label">Selected:</span>
+        <span id="cold-selected-list" class="cold-selected-list">none</span>
+      </div>
+      <div class="cold-actions">
+        <button class="cold-skip" onclick="skipColdStart()">Skip →</button>
+        <button class="cold-start-btn" id="cold-start-btn" onclick="submitColdStart()" disabled>
+          Start reading →
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<main class="app-shell">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-text">
+      <p class="hero-eyebrow">Adaptive content discovery</p>
+      <h1 class="hero-headline">What do you want to <span class="hero-accent">explore</span> today?</h1>
+      <p class="hero-sub">Your most-visited categories rise to the top. The interface learns as you browse.</p>
+    </div>
+    <div class="hero-stats">
+      <div class="hstat">
+        <span class="hstat-num" id="hs-total">0</span>
+        <span class="hstat-lbl">Articles read</span>
+      </div>
+      <div class="hstat-sep"></div>
+      <div class="hstat">
+        <span class="hstat-num" id="hs-saved">0</span>
+        <span class="hstat-lbl">Saved</span>
+      </div>
+      <div class="hstat-sep"></div>
+      <div class="hstat">
+        <span class="hstat-num" id="hs-topcat">—</span>
+        <span class="hstat-lbl">Top category</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- CATEGORY TABS -->
+  <section class="cat-section">
+    <div class="cat-header">
+      <h2 class="cat-heading">Categories <span class="cat-hint">— reorder by clicking tabs</span></h2>
+      <div class="cat-view-toggle">
+        <button class="view-btn active" id="vb-grid" onclick="setView('grid', this)" title="Grid view">⊞</button>
+        <button class="view-btn" id="vb-list" onclick="setView('list', this)" title="List view">☰</button>
+      </div>
+    </div>
+    <div class="cat-tabs" id="cat-tabs">
+      <button class="cat-tab {% if active_cat == 'all' %}active{% endif %}"
+              data-cat="all" onclick="filterCards('all', this)">
+        <span class="tab-icon">⬡</span>
+        <span class="tab-label">All</span>
+      </button>
+      {% for item in category_order %}
+      <button class="cat-tab {% if active_cat == item.category %}active{% endif %}"
+              data-cat="{{ item.category }}" data-score="{{ item.score }}"
+              onclick="filterCards('{{ item.category }}', this)">
+        <span class="tab-icon">{{ item.icon }}</span>
+        <span class="tab-label">{{ item.label }}</span>
+        {% if item.score > 0 %}<span class="tab-score">{{ item.score }}</span>{% endif %}
+      </button>
+      {% endfor %}
+    </div>
+    <div id="cat-desc" class="cat-desc">
+      {% for key, cat in categories.items() %}
+      <div class="cdesc {% if active_cat == key %}show{% endif %}" data-cat="{{ key }}">
+        <span class="cdesc-icon">{{ cat.icon }}</span>
+        <span>{{ cat.desc }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- CARDS -->
+  <section class="cards-section">
+    <div class="cards-toolbar">
+      <span class="toolbar-count" id="cards-count">{{ total_cards }} articles</span>
+      <div class="toolbar-sort">
+        <span class="sort-label">Sort:</span>
+        <button class="sort-btn active" data-sort="adaptive" onclick="sortCards('adaptive', this)">Adaptive ↑</button>
+        <button class="sort-btn" data-sort="popular" onclick="sortCards('popular', this)">Most Read</button>
+        <button class="sort-btn" data-sort="saved" onclick="sortCards('saved', this)">Saved</button>
+      </div>
+    </div>
+
+    <div class="cards-grid" id="cards-grid">
+      {% for cat_key, cat_cards in cards.items() %}
+        {% for card in cat_cards %}
+          {% set clicks   = card_clicks.get(card.id, 0) %}
+          {% set is_saved = card.id in saved %}
+          {% set dwell    = dwell_data.get(card.id, {'avg': 0, 'sessions': 0}) %}
+          {% set badge    = get_interest_badge(clicks, dwell.avg, is_saved) %}
+
+          <article class="card"
+                   data-cat="{{ cat_key }}"
+                   data-id="{{ card.id }}"
+                   data-clicks="{{ clicks }}"
+                   data-dwell="{{ dwell.avg }}"
+                   data-saved="{{ 'true' if is_saved else 'false' }}">
+
+            <!-- Colour band with optional dwell bar -->
+            <div class="card-band" style="background: {{ card.img_color }}">
+              <span class="card-band-icon">{{ categories[cat_key].icon }}</span>
+              <div class="card-band-glow" style="background: {{ card.img_color }}"></div>
+              {% if dwell.avg >= 30 %}
+              <div class="dwell-bar-overlay">
+                <div class="dwell-bar-fill" style="width: {{ [dwell.avg / 300 * 100, 100] | min | int }}%"></div>
+              </div>
+              {% endif %}
+            </div>
+
+            <div class="card-body">
+              <!-- Meta row with interest badge -->
+              <div class="card-meta-row">
+                <span class="card-cat-tag" style="color: {{ card.img_color }}">{{ categories[cat_key].label }}</span>
+                <span class="card-tag-pill">{{ card.tag }}</span>
+                {% if badge[0] %}
+                  <span class="interest-badge badge-{{ badge[0] }}">{{ badge[1] }}</span>
+                {% endif %}
+              </div>
+
+              <h3 class="card-title">{{ card.title }}</h3>
+              <p class="card-subtitle">{{ card.subtitle }}</p>
+              <p class="card-body-text">{{ card.body[:160] }}…</p>
+
+              <!-- Engagement bar — only if dwell data exists -->
+              {% if dwell.avg >= 30 %}
+              <div class="engagement-row">
+                <span class="eng-label">Engagement</span>
+                <div class="eng-track">
+                  <div class="eng-fill" style="width:{{ [dwell.avg/300*100,100]|min|int }}%; background:{{ card.img_color }}"></div>
+                </div>
+                <span class="eng-time">{{ fmt_dwell(dwell.avg) }} avg</span>
+              </div>
+              {% endif %}
+
+              <div class="card-stats">
+                <div class="cstat">
+                  <span class="cstat-val">{{ card.stat1_val }}</span>
+                  <span class="cstat-lbl">{{ card.stat1_label }}</span>
+                </div>
+                <div class="cstat-div"></div>
+                <div class="cstat">
+                  <span class="cstat-val">{{ card.stat2_val }}</span>
+                  <span class="cstat-lbl">{{ card.stat2_label }}</span>
+                </div>
+                <div class="cstat-div"></div>
+                <div class="cstat">
+                  <span class="cstat-val">{{ card.stat3_val }}</span>
+                  <span class="cstat-lbl">{{ card.stat3_label }}</span>
+                </div>
+              </div>
+
+              <div class="card-footer">
+                <a href="/card/{{ card.id }}" class="read-btn">Read article →</a>
+                <button class="save-btn {% if is_saved %}saved{% endif %}"
+                        data-id="{{ card.id }}"
+                        onclick="toggleSave('{{ card.id }}', this)"
+                        title="{{ 'Unsave' if is_saved else 'Save for later' }}">
+                  {{ '♥' if is_saved else '♡' }}
+                </button>
+              </div>
+            </div>
+          </article>
+        {% endfor %}
+      {% endfor %}
+    </div>
+
+    <div id="empty-state" class="empty-state hidden">
+      <span class="empty-icon">◎</span>
+      <p>No articles match. Try a different filter.</p>
+    </div>
+  </section>
+
+</main>
+{% endblock %}
+
+{% block page_js %}
+<script>
+  window.ACTIVE_CAT  = "{{ active_cat }}";
+  window.SAVED_IDS   = {{ saved | list | tojson }};
+  window.CARD_CLICKS = {{ card_clicks | tojson }};
+  initIndex();
+</script>
+{% endblock %}

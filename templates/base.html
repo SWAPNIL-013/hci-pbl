@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="{{ 'dark' if dark else 'light' }}" data-font="{{ font_size }}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}Pulse{% endblock %} — Adaptive Discovery</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Clash+Display:wght@400;500;600;700&family=Cabinet+Grotesk:wght@400;500;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,600;1,9..144,300&family=Satoshi:wght@400;500;700;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<!-- ADAPT TOAST -->
+<div id="adapt-toast" class="adapt-toast">
+  <div class="toast-icon" id="toast-icon">⟳</div>
+  <div class="toast-text" id="toast-text">UI adapted to your behaviour</div>
+  <button onclick="closeToast()">✕</button>
+</div>
+
+<!-- NAVBAR -->
+<nav class="navbar">
+  <a href="/" class="nav-brand">
+    <span class="brand-mark">◈</span>
+    <span class="brand-word">Pulse</span>
+  </a>
+
+  <div class="nav-search">
+    <span class="search-icon">⌕</span>
+    <input type="text" id="search-input" placeholder="Search articles, topics…" oninput="liveSearch(this.value)" autocomplete="off">
+    <kbd>⌘K</kbd>
+  </div>
+
+  <div class="nav-right">
+    <!-- Saved -->
+    <button class="nav-icon-btn" onclick="window.location='/'" title="Saved articles" id="saved-btn">
+      <span>♡</span>
+      <span class="saved-count" id="saved-badge">0</span>
+    </button>
+
+    <!-- Font -->
+    <div class="font-switcher">
+      <button class="fs-btn {% if font_size=='small' %}on{% endif %}" data-size="small" onclick="setFont('small')">A</button>
+      <button class="fs-btn {% if font_size=='medium' %}on{% endif %}" data-size="medium" onclick="setFont('medium')">A</button>
+      <button class="fs-btn {% if font_size=='large' %}on{% endif %}" data-size="large" onclick="setFont('large')">A</button>
+    </div>
+
+    <!-- Dark mode -->
+    <button class="dark-btn" id="dark-btn" onclick="toggleDark()" title="Toggle dark mode">
+      {% if dark %}🌙{% else %}☀️{% endif %}
+    </button>
+
+    <!-- Why button -->
+    <button class="why-pill" onclick="openWhy()">Why this order? ↗</button>
+  </div>
+</nav>
+
+<!-- SEARCH RESULTS OVERLAY -->
+<div id="search-overlay" class="search-overlay hidden" onclick="closeSearch(event)">
+  <div class="search-results" id="search-results"></div>
+</div>
+
+<!-- WHY MODAL -->
+<div id="why-overlay" class="modal-overlay hidden" onclick="closeWhy(event)">
+  <div class="why-modal">
+    <div class="modal-head">
+      <h2>🧠 Why does the UI look like this?</h2>
+      <button onclick="closeWhy()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="why-block">
+        <h3>Category order adapts to your clicks</h3>
+        <p>Every time you click a category tab, its score increases. Categories are ranked by <code>score = click_count + 3 (if clicked within 2 min)</code>. The most clicked category always appears first.</p>
+      </div>
+      <div class="why-block">
+        <h3>Cards surface what you read most</h3>
+        <p>Opening a card increments its click count. Within a category, cards with higher clicks show a "Hot" badge and appear at a higher position in the grid on your next visit.</p>
+      </div>
+      <div class="why-block">
+        <h3>Dark mode activates at 7 PM</h3>
+        <p>If you haven't set a manual preference, dark mode turns on automatically when your local time hits 19:00. Your manual toggle overrides this and saves to the database.</p>
+      </div>
+      <div class="why-block">
+        <h3>Font size is remembered forever</h3>
+        <p>Your chosen font size (S/M/L) persists in SQLite across sessions so you never have to set it again.</p>
+      </div>
+      <div class="why-block">
+        <h3>Save articles for later</h3>
+        <p>The ♡ button on each card bookmarks it to SQLite. Your saved articles persist across sessions and sessions on the same browser.</p>
+      </div>
+    </div>
+    <div class="modal-stats" id="why-stats">
+      <div class="wstat">
+        <span class="wstat-val" id="ws-total">—</span>
+        <span class="wstat-lbl">Total Clicks</span>
+      </div>
+      <div class="wstat">
+        <span class="wstat-val" id="ws-topcat">—</span>
+        <span class="wstat-lbl">Top Category</span>
+      </div>
+      <div class="wstat">
+        <span class="wstat-val" id="ws-saved">—</span>
+        <span class="wstat-lbl">Saved Articles</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% block content %}{% endblock %}
+
+<!-- FOOTER -->
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <span class="brand-mark">◈</span> Pulse
+      <span class="footer-sub">Adaptive Content Discovery · HCI Lab</span>
+    </div>
+    <div class="footer-meta">
+      <span id="footer-clock"></span>
+      <span class="footer-dot">·</span>
+      <span>Navigation adapts to <em>you</em></span>
+    </div>
+  </div>
+</footer>
+
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+<script>
+  window.DARK_MODE = {{ 'true' if dark else 'false' }};
+  window.FONT_SIZE = "{{ font_size }}";
+  window.CATEGORY_ORDER = {{ category_order | tojson }};
+  window.ALL_CARDS = {{ (cards if cards is defined else {}) | tojson }};
+  initApp();
+</script>
+{% block page_js %}{% endblock %}
+</body>
+</html>
